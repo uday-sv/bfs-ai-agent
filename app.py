@@ -73,11 +73,12 @@ def append_message(role: str, content: str) -> None:
 
 
 def current_theme() -> str:
-    theme = st.session_state.get("ui_theme", "light")
-    if theme not in theme_names():
-        theme = "light"
-    st.session_state["ui_theme"] = theme
-    return theme
+    if "ui_theme" not in st.session_state:
+        requested = st.query_params.get("theme")
+        theme = requested if requested in theme_names() else "light"
+        st.session_state["ui_theme"] = theme
+    theme = st.session_state["ui_theme"]
+    return theme if theme in theme_names() else "light"
 
 
 def render_header(theme: str) -> None:
@@ -102,9 +103,8 @@ def render_header(theme: str) -> None:
         next_theme = "light" if theme == "dark" else "dark"
         icon = "☀" if theme == "dark" else "☾"
         if st.button(
-            icon,
+            f"{icon} Theme",
             key="theme-toggle",
-            help=f"Switch to {next_theme} theme",
             use_container_width=True,
         ):
             st.session_state["ui_theme"] = next_theme
@@ -311,7 +311,7 @@ def main() -> None:
         page_title="BFS Banking Assistant",
         page_icon="₹",
         layout="wide",
-        initial_sidebar_state="expanded",
+        initial_sidebar_state="auto",
     )
     settings = load_settings(streamlit_secrets())
     st.session_state["settings"] = settings

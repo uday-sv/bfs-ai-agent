@@ -90,7 +90,9 @@ body, .stApp, p, label, input, textarea,
     padding: 2rem 1.25rem 8rem;
 }}
 
-#MainMenu, footer {{
+#MainMenu, footer,
+[data-testid="stToolbar"],
+[data-testid="stDecoration"] {{
     visibility: hidden;
 }}
 
@@ -105,9 +107,11 @@ h1, h2, h3 {{
 
 .app-eyebrow, .sidebar-eyebrow, .card-kicker {{
     color: var(--bfs-accent);
+    display: block;
     font-size: 0.74rem;
     font-weight: 800;
     letter-spacing: 0.11em;
+    line-height: 1.2;
     margin-bottom: 0.35rem;
     text-transform: uppercase;
 }}
@@ -307,7 +311,7 @@ h1, h2, h3 {{
     margin-top: 0.8rem;
 }}
 
-div[data-testid="stButton"] > button {{
+div[data-testid="stButton"] button {{
     background: var(--bfs-surface);
     border: 1px solid var(--bfs-border);
     border-radius: 999px;
@@ -318,23 +322,34 @@ div[data-testid="stButton"] > button {{
         transform 140ms ease;
 }}
 
-div[data-testid="stButton"] > button:hover {{
+div[data-testid="stButton"] button:not([kind="primary"]) {{
+    background: var(--bfs-surface) !important;
+    color: var(--bfs-text) !important;
+}}
+
+div[data-testid="stButton"] button:hover {{
     border-color: var(--bfs-accent);
     box-shadow: 0 8px 18px rgba(15, 118, 110, 0.14);
     color: var(--bfs-text);
     transform: translateY(-1px);
 }}
 
-div[data-testid="stButton"] > button[kind="primary"],
-div[data-testid="stButton"] > button[kind="primary"]:hover {{
+div[data-testid="stButton"] button[kind="primary"],
+div[data-testid="stButton"] button[kind="primary"]:hover {{
     background: var(--bfs-accent);
     border-color: var(--bfs-accent);
     color: var(--bfs-accent-contrast);
 }}
 
-div[data-testid="stButton"] > button *,
-div[data-testid="stButton"] > button[kind="primary"] * {{
+div[data-testid="stButton"] button *,
+div[data-testid="stButton"] button[kind="primary"] * {{
     color: inherit !important;
+}}
+
+[data-testid="stBottom"],
+.stBottom,
+[data-testid="stBottom"] > div {{
+    background: var(--bfs-bg) !important;
 }}
 
 [data-testid="stChatInput"] {{
