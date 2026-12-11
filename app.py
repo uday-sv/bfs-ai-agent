@@ -23,9 +23,9 @@ from bfs_agent.config import configure_langsmith, load_settings
 EXAMPLE_PROMPTS = [
     "What are my balances?",
     "Show my last 5 transactions.",
-    "Find grocery transactions over $50 from last month.",
-    "Search debits between $40 and $150 from the last 30 days.",
-    "Transfer $200 from checking to savings.",
+    "Find grocery transactions over ₹4,000 from last month.",
+    "Search debits between ₹1,000 and ₹5,000 from the last 30 days.",
+    "Transfer ₹10,000 from checking to savings.",
 ]
 
 

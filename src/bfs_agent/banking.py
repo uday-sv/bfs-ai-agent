@@ -7,7 +7,10 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Literal
 
 CENT = Decimal("0.01")
-MAX_TRANSFER_AMOUNT = Decimal("5000.00")
+CURRENCY_CODE = "INR"
+CURRENCY_SYMBOL = "₹"
+CUSTOMER_NAME = "Uday"
+MAX_TRANSFER_AMOUNT = Decimal("200000.00")
 Direction = Literal["debit", "credit"]
 DestinationType = Literal["account", "payee"]
 
@@ -66,6 +69,7 @@ class TransferQuote:
             "destination_name": self.destination_name,
             "destination_type": self.destination_type,
             "amount": str(self.amount),
+            "currency": CURRENCY_CODE,
         }
 
     @classmethod
@@ -80,9 +84,24 @@ class TransferQuote:
         )
 
 
+def _indian_grouping(amount: Decimal) -> str:
+    integer, fraction = f"{abs(amount):.2f}".split(".")
+    if len(integer) <= 3:
+        grouped = integer
+    else:
+        last_three = integer[-3:]
+        remaining = integer[:-3]
+        groups = []
+        while remaining:
+            groups.insert(0, remaining[-2:])
+            remaining = remaining[:-2]
+        grouped = ",".join(groups + [last_three])
+    return f"{grouped}.{fraction}"
+
+
 def format_money(amount: Decimal) -> str:
     sign = "-" if amount < 0 else ""
-    return f"{sign}${abs(amount):,.2f}"
+    return f"{sign}{CURRENCY_SYMBOL}{_indian_grouping(amount)}"
 
 
 def parse_money(
@@ -94,7 +113,7 @@ def parse_money(
     if value is None:
         raise BankingError("missing_amount", "How much money should be used?")
     if isinstance(value, bool):
-        raise BankingError("invalid_amount", "Please enter a valid dollar amount.")
+        raise BankingError("invalid_amount", "Please enter a valid rupee amount.")
     if isinstance(value, Decimal):
         amount = value
     elif isinstance(value, int):
@@ -102,7 +121,13 @@ def parse_money(
     elif isinstance(value, float):
         amount = Decimal(str(value))
     elif isinstance(value, str):
-        cleaned = value.strip().replace("$", "").replace(",", "")
+        cleaned = re.sub(
+            rf"\b{CURRENCY_CODE}\b",
+            "",
+            value.strip(),
+            flags=re.IGNORECASE,
+        )
+        cleaned = cleaned.replace(CURRENCY_SYMBOL, "").replace(",", "").strip()
         if not cleaned:
             raise BankingError("missing_amount", "How much money should be used?")
         try:
@@ -110,13 +135,13 @@ def parse_money(
         except InvalidOperation as exc:
             raise BankingError(
                 "invalid_amount",
-                "Please enter a valid dollar amount.",
+                "Please enter a valid rupee amount.",
             ) from exc
     else:
-        raise BankingError("invalid_amount", "Please enter a valid dollar amount.")
+        raise BankingError("invalid_amount", "Please enter a valid rupee amount.")
 
     if not amount.is_finite():
-        raise BankingError("invalid_amount", "Please enter a finite dollar amount.")
+        raise BankingError("invalid_amount", "Please enter a finite rupee amount.")
     amount = amount.quantize(CENT, rounding=ROUND_HALF_UP)
     if allow_zero:
         if amount < 0:
@@ -183,9 +208,13 @@ class Bank:
             "savings": Account("savings", "High-Yield Savings"),
         }
         self.payees = {
-            "maya": Payee("maya", "Maya Patel", "Person"),
-            "city-power": Payee("city-power", "City Power & Light", "Utility"),
-            "riverview": Payee("riverview", "Riverview Apartments", "Landlord"),
+            "aarav": Payee("aarav", "Aarav Sharma", "Person"),
+            "maharashtra-power": Payee(
+                "maharashtra-power",
+                "Maharashtra Power",
+                "Utility",
+            ),
+            "lakeview": Payee("lakeview", "Lakeview Apartments", "Landlord"),
         }
         self._transactions = self._seed_transactions()
 
@@ -463,32 +492,32 @@ class Bank:
                 )
             )
 
-        add("checking", 68, "Opening balance", "4455.09", "credit")
-        add("checking", 67, "Payroll deposit - Northwind Labs", "3250.00", "credit")
-        add("checking", 65, "Rent payment - Riverview Apartments", "1850.00", "debit")
-        add("checking", 64, "Green Basket groceries", "142.37", "debit")
-        add("checking", 60, "Transfer to High-Yield Savings", "2000.00", "debit")
-        add("checking", 45, "City Power & Light bill", "128.44", "debit")
-        add("checking", 42, "Bluebird Coffee", "5.75", "debit")
-        add("checking", 38, "Luna Taqueria", "42.18", "debit")
-        add("checking", 35, "Payroll deposit - Northwind Labs", "3250.00", "credit")
-        add("checking", 30, "Green Basket groceries", "86.12", "debit")
-        add("checking", 28, "Skyline Internet", "79.99", "debit")
-        add("checking", 25, "Fuel Stop", "51.20", "debit")
-        add("checking", 22, "Bluebird Coffee", "6.25", "debit")
-        add("checking", 20, "Transfer to High-Yield Savings", "500.00", "debit")
-        add("checking", 15, "ATM withdrawal", "100.00", "debit")
-        add("checking", 12, "Green Basket groceries", "54.88", "debit")
-        add("checking", 10, "City Power & Light bill", "96.74", "debit")
-        add("checking", 8, "Dinner - Casa Verde", "38.60", "debit")
-        add("checking", 6, "Bluebird Coffee", "4.85", "debit")
-        add("checking", 4, "Peak Fitness membership", "29.99", "debit")
+        add("checking", 68, "Opening balance", "50000.00", "credit")
+        add("checking", 67, "Payroll deposit - TechNova India", "115000.00", "credit")
+        add("checking", 65, "Rent payment - Lakeview Apartments", "35000.00", "debit")
+        add("checking", 64, "UPI - Fresh Mart groceries", "4850.75", "debit")
+        add("checking", 60, "Transfer to High-Yield Savings", "75000.00", "debit")
+        add("checking", 45, "Maharashtra Power bill", "3240.50", "debit")
+        add("checking", 42, "UPI - Chaayos Coffee", "420.00", "debit")
+        add("checking", 38, "UPI - Noodle House", "1850.00", "debit")
+        add("checking", 35, "Payroll deposit - TechNova India", "115000.00", "credit")
+        add("checking", 30, "UPI - Fresh Mart groceries", "3965.25", "debit")
+        add("checking", 28, "Bharat Broadband", "1499.00", "debit")
+        add("checking", 25, "UPI - Metro Fuel", "2350.00", "debit")
+        add("checking", 22, "UPI - Chaayos Coffee", "380.00", "debit")
+        add("checking", 20, "Transfer to High-Yield Savings", "25000.00", "debit")
+        add("checking", 15, "ATM withdrawal", "10000.00", "debit")
+        add("checking", 12, "UPI - Fresh Mart groceries", "2840.60", "debit")
+        add("checking", 10, "Maharashtra Power bill", "2960.40", "debit")
+        add("checking", 8, "UPI - Spicy Route dinner", "1650.00", "debit")
+        add("checking", 6, "UPI - Chaayos Coffee", "365.00", "debit")
+        add("checking", 4, "Ironhouse Fitness membership", "1500.00", "debit")
 
-        add("savings", 80, "Initial savings deposit", "10000.00", "credit")
-        add("savings", 60, "Transfer from Everyday Checking", "2000.00", "credit")
-        add("savings", 45, "Interest payment", "43.45", "credit")
-        add("savings", 20, "Transfer from Everyday Checking", "500.00", "credit")
-        add("savings", 5, "Emergency fund withdrawal", "500.00", "debit")
+        add("savings", 80, "Initial savings deposit", "400000.00", "credit")
+        add("savings", 60, "Transfer from Everyday Checking", "75000.00", "credit")
+        add("savings", 45, "Interest payment", "10250.50", "credit")
+        add("savings", 20, "Transfer from Everyday Checking", "25000.00", "credit")
+        add("savings", 5, "Emergency fund withdrawal", "25000.00", "debit")
         return rows
 
 
@@ -502,4 +531,5 @@ def transaction_to_dict(bank: Bank, transaction: Transaction) -> dict[str, str]:
         "direction": transaction.direction,
         "amount": format_money(transaction.amount),
         "signed_amount": format_money(signed),
+        "currency": CURRENCY_CODE,
     }

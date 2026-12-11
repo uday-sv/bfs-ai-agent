@@ -17,8 +17,8 @@ TODAY = date(2026, 12, 11)
 def test_seed_balances_and_payees() -> None:
     bank = Bank(today=TODAY)
     assert bank.balances() == {
-        "checking": Decimal("5737.73"),
-        "savings": Decimal("12043.45"),
+        "checking": Decimal("107128.50"),
+        "savings": Decimal("485250.50"),
     }
     assert len(bank.payees) == 3
     assert len(bank.transactions()) == 25
@@ -32,23 +32,25 @@ def test_recent_transactions_are_newest_first() -> None:
         date(2026, 12, 6),
         date(2026, 12, 5),
     ]
-    assert rows[0].description == "Peak Fitness membership"
+    assert rows[0].description == "Ironhouse Fitness membership"
 
 
 def test_search_by_keyword_amount_direction_and_date_range() -> None:
     bank = Bank(today=TODAY)
     groceries = bank.search_transactions(keyword="groceries", direction="debit")
     assert len(groceries) == 3
-    assert all("Green Basket" in row.description for row in groceries)
+    assert all("Fresh Mart" in row.description for row in groceries)
 
     filtered = bank.search_transactions(
-        min_amount="50.00",
-        max_amount="150.00",
+        min_amount="1000.00",
+        max_amount="5000.00",
         direction="debit",
         date_range="last 30 days",
     )
     assert filtered
-    assert all(Decimal("50.00") <= row.amount <= Decimal("150.00") for row in filtered)
+    assert all(
+        Decimal("1000.00") <= row.amount <= Decimal("5000.00") for row in filtered
+    )
     assert all(row.direction == "debit" for row in filtered)
     assert all(date(2026, 11, 12) <= row.occurred_on <= TODAY for row in filtered)
 
@@ -82,7 +84,8 @@ def test_search_rejects_invalid_ranges_and_direction() -> None:
 
 
 def test_parse_money_rejects_malformed_values_and_rounds_cents() -> None:
-    assert parse_money(" $1,234.235 ") == Decimal("1234.24")
+    assert parse_money(" ₹1,23,456.235 ") == Decimal("123456.24")
+    assert parse_money("INR 2,00,000") == Decimal("200000.00")
     for value in ["not-money", "NaN", "Infinity", "-Infinity", True, object()]:
         with pytest.raises(BankingError):
             parse_money(value)
@@ -102,7 +105,7 @@ def test_parse_money_rejects_malformed_values_and_rounds_cents() -> None:
         ("checking", "savings", "NaN", "invalid_amount"),
         ("checking", "savings", "Infinity", "invalid_amount"),
         ("checking", "savings", "0", "invalid_amount"),
-        ("checking", "savings", "5000.01", "over_limit"),
+        ("checking", "savings", "200000.01", "over_limit"),
         ("unknown", "savings", "10", "invalid_account"),
         ("checking", "unknown", "10", "invalid_destination"),
         ("checking", "checking", "10", "same_account"),
@@ -122,8 +125,8 @@ def test_transfer_validation_failures(
 
 def test_insufficient_funds_is_rechecked_at_execution() -> None:
     bank = Bank(today=TODAY)
-    first = bank.prepare_transfer("checking", "savings", "5000")
-    stale = bank.prepare_transfer("checking", "savings", "800")
+    first = bank.prepare_transfer("checking", "savings", "100000")
+    stale = bank.prepare_transfer("checking", "savings", "20000")
     bank.execute_transfer(first)
     with pytest.raises(BankingError) as exc_info:
         bank.execute_transfer(stale)
@@ -132,23 +135,24 @@ def test_insufficient_funds_is_rechecked_at_execution() -> None:
 
 def test_successful_transfer_between_accounts() -> None:
     bank = Bank(today=TODAY)
-    quote = bank.prepare_transfer("checking", "savings", "25.005")
-    assert quote.amount == Decimal("25.01")
+    quote = bank.prepare_transfer("checking", "savings", "2500.005")
+    assert quote.amount == Decimal("2500.01")
     bank.execute_transfer(quote)
-    assert bank.balances()["checking"] == Decimal("5712.72")
-    assert bank.balances()["savings"] == Decimal("12068.46")
+    assert bank.balances()["checking"] == Decimal("104628.49")
+    assert bank.balances()["savings"] == Decimal("487750.51")
 
 
 def test_successful_transfer_to_saved_payee() -> None:
     bank = Bank(today=TODAY)
-    quote = bank.prepare_transfer("checking", "Maya Patel", "75.00")
+    quote = bank.prepare_transfer("checking", "Aarav Sharma", "7500.00")
     created = bank.execute_transfer(quote)
     assert len(created) == 1
-    assert bank.balances()["checking"] == Decimal("5662.73")
-    assert bank.balances()["savings"] == Decimal("12043.45")
-    assert created[0].description == "Transfer to Maya Patel"
+    assert bank.balances()["checking"] == Decimal("99628.50")
+    assert bank.balances()["savings"] == Decimal("485250.50")
+    assert created[0].description == "Transfer to Aarav Sharma"
 
 
 def test_money_formatting() -> None:
-    assert format_money(Decimal("1234.5")) == "$1,234.50"
-    assert format_money(Decimal("-12")) == "-$12.00"
+    assert format_money(Decimal("1234.5")) == "₹1,234.50"
+    assert format_money(Decimal("123456.78")) == "₹1,23,456.78"
+    assert format_money(Decimal("-1234567.8")) == "-₹12,34,567.80"

@@ -7,7 +7,13 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import InjectedToolCallId, tool
 from langgraph.types import Command
 
-from .banking import Bank, BankingError, format_money, transaction_to_dict
+from .banking import (
+    CURRENCY_CODE,
+    Bank,
+    BankingError,
+    format_money,
+    transaction_to_dict,
+)
 
 
 def create_banking_tools(bank: Bank) -> list:
@@ -20,6 +26,7 @@ def create_banking_tools(bank: Bank) -> list:
             {
                 "account": account.name,
                 "balance": format_money(bank.balances()[account.id]),
+                "currency": CURRENCY_CODE,
             }
             for account in bank.accounts.values()
         ]
@@ -113,6 +120,7 @@ def create_banking_tools(bank: Bank) -> list:
             "destination": quote.destination_name,
             "destination_type": quote.destination_type,
             "amount": format_money(quote.amount),
+            "currency": CURRENCY_CODE,
         }
         return Command(
             update={
