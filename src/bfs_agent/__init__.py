@@ -1,0 +1,1 @@
+"""BFS Banking Assistant package."""
