@@ -1,0 +1,20 @@
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+APP_PATH = Path(__file__).parents[1] / "app.py"
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_missing_key_shows_friendly_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    app = AppTest.from_file(str(APP_PATH), default_timeout=20)
+    app.run()
+    assert len(app.exception) == 0
+    assert [metric.label for metric in app.metric] == [
+        "Everyday Checking",
+        "High-Yield Savings",
+    ]
+    assert app.chat_input[0].disabled
+    assert "Gemini is not configured" in app.warning[0].value
