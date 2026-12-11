@@ -137,6 +137,24 @@ h1, h2, h3 {{
     height: 0.4rem;
 }}
 
+[data-testid="stHorizontalBlock"]:has(.st-key-theme-toggle) {{
+    align-items: flex-start;
+    flex-wrap: nowrap !important;
+}}
+
+[data-testid="stHorizontalBlock"]:has(.st-key-theme-toggle)
+    > [data-testid="stColumn"]:first-child {{
+    flex: 1 1 auto;
+    min-width: 0;
+}}
+
+[data-testid="stHorizontalBlock"]:has(.st-key-theme-toggle)
+    > [data-testid="stColumn"]:has(.st-key-theme-toggle) {{
+    flex: 0 0 4.5rem !important;
+    min-width: 4.5rem !important;
+    width: 4.5rem !important;
+}}
+
 [data-testid="stSidebar"] {{
     background: var(--bfs-surface) !important;
     border-right: 1px solid var(--bfs-border);
@@ -348,12 +366,23 @@ div[data-testid="stButton"] button[kind="primary"] * {{
 
 [data-testid="stBottom"],
 .stBottom,
-[data-testid="stBottom"] > div {{
+[data-testid="stBottom"] > div,
+[data-testid="stBottomBlockContainer"],
+[data-testid="stBottom"] .stElementContainer,
+[data-testid="stBottom"] .stVerticalBlock {{
     background: var(--bfs-bg) !important;
+    border-color: var(--bfs-border) !important;
+    box-shadow: none !important;
 }}
 
 [data-testid="stChatInput"] {{
     background: transparent;
+}}
+
+[data-testid="stChatInput"] > div {{
+    background: var(--bfs-surface) !important;
+    border: 1px solid var(--bfs-border);
+    border-radius: 24px;
 }}
 
 [data-testid="stChatInput"] textarea,

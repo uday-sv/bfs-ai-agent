@@ -103,7 +103,7 @@ def render_header(theme: str) -> None:
         next_theme = "light" if theme == "dark" else "dark"
         icon = "☀" if theme == "dark" else "☾"
         if st.button(
-            f"{icon} Theme",
+            icon,
             key="theme-toggle",
             use_container_width=True,
         ):
@@ -293,10 +293,11 @@ def process_prompt(text: str) -> None:
     payload = interrupt_payload(output)
     if payload and payload.get("type") == "transfer_confirmation":
         st.session_state["pending_transfer"] = payload["transfer"]
+        amount = format_money(Decimal(payload["transfer"]["amount"]))
         append_message(
             "assistant",
-            "I prepared the transfer. Please review the confirmation card before "
-            "anything moves.",
+            f"I prepared a transfer of {amount}. Please review the confirmation "
+            "card before anything moves.",
         )
         return
 
