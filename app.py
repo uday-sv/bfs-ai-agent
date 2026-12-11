@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from decimal import Decimal
+from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -17,8 +18,19 @@ from bfs_agent.agent import (
     interrupt_payload,
     last_ai_text,
 )
-from bfs_agent.banking import Bank, format_money
+from bfs_agent.banking import (
+    CUSTOMER_NAME,
+    CURRENCY_CODE,
+    Bank,
+    format_money,
+)
 from bfs_agent.config import configure_langsmith, load_settings
+from bfs_agent.ui_theme import inject_styles, theme_names
+
+ACCOUNT_MASKS = {
+    "checking": "•••• 2048",
+    "savings": "•••• 7312",
+}
 
 EXAMPLE_PROMPTS = [
     "What are my balances?",
@@ -60,12 +72,123 @@ def append_message(role: str, content: str) -> None:
     st.session_state["messages"].append({"role": role, "content": content})
 
 
-def render_balances() -> None:
+def current_theme() -> str:
+    theme = st.session_state.get("ui_theme", "light")
+    if theme not in theme_names():
+        theme = "light"
+    st.session_state["ui_theme"] = theme
+    return theme
+
+
+def render_header(theme: str) -> None:
+    title_column, toggle_column = st.columns([11, 1])
+    with title_column:
+        st.markdown(
+            f"""
+            <header class="app-header">
+                <div class="app-eyebrow">Private mock banking</div>
+                <h1>BFS Banking Assistant</h1>
+                <p>
+                    <span class="personal-greeting">Hi {escape(CUSTOMER_NAME)}</span>
+                    — calm, clear help with demo balances, transactions, and
+                    transfers.
+                </p>
+            </header>
+            """,
+            unsafe_allow_html=True,
+        )
+    with toggle_column:
+        st.markdown('<div class="theme-spacer"></div>', unsafe_allow_html=True)
+        next_theme = "light" if theme == "dark" else "dark"
+        icon = "☀" if theme == "dark" else "☾"
+        if st.button(
+            icon,
+            key="theme-toggle",
+            help=f"Switch to {next_theme} theme",
+            use_container_width=True,
+        ):
+            st.session_state["ui_theme"] = next_theme
+            st.rerun()
+
+
+def render_sidebar() -> None:
     bank: Bank = st.session_state["bank"]
+    settings = st.session_state["settings"]
     balances = bank.balances()
-    columns = st.columns(len(balances))
-    for column, (account_id, balance) in zip(columns, balances.items()):
-        column.metric(bank.accounts[account_id].name, format_money(balance))
+
+    with st.sidebar:
+        st.markdown(
+            """
+            <div class="sidebar-brand">
+                <strong>BFS</strong>
+                <span>demo banking</span>
+            </div>
+            <div class="sidebar-eyebrow">Your accounts</div>
+            """,
+            unsafe_allow_html=True,
+        )
+        for account_id, balance in balances.items():
+            account = bank.accounts[account_id]
+            mask = ACCOUNT_MASKS.get(account_id, "•••• 0000")
+            st.markdown(
+                f"""
+                <div class="account-card">
+                    <div class="account-topline">
+                        <span class="account-name">{escape(account.name)}</span>
+                        <span class="account-mask">{escape(mask)}</span>
+                    </div>
+                    <div class="account-balance">{format_money(balance)}</div>
+                    <div class="account-code">{CURRENCY_CODE} · Mock balance</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        st.caption("Every visitor receives an isolated demo bank and chat history.")
+        st.divider()
+        st.markdown(
+            '<div class="sidebar-eyebrow">Session</div>',
+            unsafe_allow_html=True,
+        )
+        used = st.session_state["message_count"]
+        limit = settings.max_messages
+        st.progress(min(used / limit, 1.0), text=f"{used} of {limit} messages used")
+        if st.button("Reset demo", use_container_width=True):
+            reset_demo()
+            st.rerun()
+        st.markdown(
+            """
+            <p class="sidebar-note">
+                Transfers always pause for your Confirm or Cancel decision.
+                Mock data only; no real money moves.
+            </p>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+def render_empty_state() -> None:
+    st.markdown(
+        f"""
+        <section class="empty-state">
+            <p class="card-kicker">Welcome back, {escape(CUSTOMER_NAME)}</p>
+            <h2>What would you like to check?</h2>
+            <p>
+                Ask about balances, recent activity, searches by amount or date,
+                or prepare a safe demo transfer.
+            </p>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+    columns = st.columns(2)
+    for index, prompt in enumerate(EXAMPLE_PROMPTS):
+        if columns[index % 2].button(
+            prompt,
+            key=f"example-{index}",
+            use_container_width=True,
+        ):
+            st.session_state["queued_prompt"] = prompt
 
 
 def render_pending_transfer() -> None:
@@ -73,11 +196,28 @@ def render_pending_transfer() -> None:
     if not quote:
         return
     session: BankingAgentSession | None = st.session_state["agent_session"]
+    amount = format_money(Decimal(quote["amount"]))
+    source = escape(quote["source_name"])
+    destination = escape(quote["destination_name"])
     with st.container(border=True):
-        st.subheader("Confirm transfer")
-        st.write(
-            f"Send **{format_money(Decimal(quote['amount']))}** "
-            f"from **{quote['source_name']}** to **{quote['destination_name']}**?"
+        st.markdown(
+            f"""
+            <div class="transfer-card">
+                <p class="card-kicker">Review before moving</p>
+                <h3>Confirm transfer</h3>
+                <div class="transfer-amount">{amount}</div>
+                <div class="transfer-route">
+                    <span>{source}</span>
+                    <span class="route-arrow">→</span>
+                    <span>{destination}</span>
+                </div>
+                <p>
+                    This is a mock transfer. Nothing moves until you choose
+                    Confirm, and the bank checks the rules again first.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
         confirm, cancel = st.columns(2)
         if confirm.button("Confirm transfer", type="primary", use_container_width=True):
@@ -167,7 +307,12 @@ def process_prompt(text: str) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="BFS Banking Assistant", page_icon="🏦", layout="wide")
+    st.set_page_config(
+        page_title="BFS Banking Assistant",
+        page_icon="₹",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
     settings = load_settings(streamlit_secrets())
     st.session_state["settings"] = settings
     configure_langsmith(settings)
@@ -175,9 +320,10 @@ def main() -> None:
     if "bank" not in st.session_state:
         reset_demo()
 
-    st.title("BFS Banking Assistant")
-    st.caption("Mock banking data only — no real accounts, money, or customer data.")
-    render_balances()
+    theme = current_theme()
+    inject_styles(theme)
+    render_header(theme)
+    render_sidebar()
 
     if not settings.google_api_key:
         st.warning(
@@ -185,15 +331,8 @@ def main() -> None:
             "Streamlit secrets, then reset the demo."
         )
 
-    with st.expander("Try an example"):
-        columns = st.columns(2)
-        for index, prompt in enumerate(EXAMPLE_PROMPTS):
-            if columns[index % 2].button(prompt, use_container_width=True):
-                st.session_state["queued_prompt"] = prompt
-
-    if st.button("Reset demo", type="secondary"):
-        reset_demo()
-        st.rerun()
+    if not st.session_state["messages"]:
+        render_empty_state()
 
     for message in st.session_state["messages"]:
         with st.chat_message(message["role"]):
@@ -215,6 +354,11 @@ def main() -> None:
     if selected_prompt:
         process_prompt(selected_prompt)
         st.rerun()
+
+    st.markdown(
+        '<p class="demo-footer">Mock banking demo · No real accounts or money.</p>',
+        unsafe_allow_html=True,
+    )
 
 
 if __name__ == "__main__":

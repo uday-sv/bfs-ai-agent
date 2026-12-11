@@ -13,9 +13,9 @@ def test_missing_key_shows_friendly_message(monkeypatch: pytest.MonkeyPatch) -> 
     app = AppTest.from_file(str(APP_PATH), default_timeout=20)
     app.run()
     assert len(app.exception) == 0
-    assert [metric.label for metric in app.metric] == [
-        "Everyday Checking",
-        "High-Yield Savings",
-    ]
+    rendered = "\n".join(item.value for item in app.markdown)
+    assert "Everyday Checking" in rendered
+    assert "₹1,07,128.50" in rendered
+    assert "Hi Uday" in rendered
     assert app.chat_input[0].disabled
     assert "Gemini is not configured" in app.warning[0].value
