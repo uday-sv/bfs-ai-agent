@@ -9,6 +9,7 @@ APP_PATH = Path(__file__).parents[1] / "app.py"
 @pytest.mark.filterwarnings("ignore::UserWarning")
 def test_missing_key_shows_friendly_message(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.setattr("bfs_agent.config.load_dotenv", lambda *args, **kwargs: False)
     app = AppTest.from_file(str(APP_PATH), default_timeout=20)
     app.run()
     assert len(app.exception) == 0
