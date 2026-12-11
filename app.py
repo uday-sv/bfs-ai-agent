@@ -91,13 +91,18 @@ def resolve_transfer(session: BankingAgentSession | None, approved: bool) -> Non
         append_message("assistant", "The demo agent is not available right now.")
         st.session_state["pending_transfer"] = None
         st.rerun()
+        return
     try:
         output = session.resolve_transfer(approved)
-        append_message("assistant", last_ai_text(output) or "Transfer decision recorded.")
+        append_message(
+            "assistant",
+            last_ai_text(output) or "Transfer decision recorded.",
+        )
     except Exception:
         append_message(
             "assistant",
-            "I couldn't finish that transfer decision. No money moved; please try again.",
+            "I couldn't finish that transfer decision. No money moved; "
+            "please try again.",
         )
     finally:
         st.session_state["pending_transfer"] = None
@@ -114,7 +119,8 @@ def process_prompt(text: str) -> None:
     if st.session_state["pending_transfer"] is not None:
         append_message(
             "assistant",
-            "Please confirm or cancel the pending transfer before asking something else.",
+            "Please confirm or cancel the pending transfer before asking "
+            "something else.",
         )
         return
     if st.session_state["message_count"] >= settings.max_messages:
@@ -201,7 +207,10 @@ def main() -> None:
         or st.session_state["pending_transfer"] is not None
         or st.session_state["message_count"] >= settings.max_messages
     )
-    prompt = st.chat_input("Ask about balances, transactions, or a demo transfer", disabled=chat_disabled)
+    prompt = st.chat_input(
+        "Ask about balances, transactions, or a demo transfer",
+        disabled=chat_disabled,
+    )
     selected_prompt = queued_prompt or prompt
     if selected_prompt:
         process_prompt(selected_prompt)

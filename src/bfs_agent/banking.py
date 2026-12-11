@@ -85,7 +85,12 @@ def format_money(amount: Decimal) -> str:
     return f"{sign}${abs(amount):,.2f}"
 
 
-def parse_money(value: object, *, field: str = "amount", allow_zero: bool = False) -> Decimal:
+def parse_money(
+    value: object,
+    *,
+    field: str = "amount",
+    allow_zero: bool = False,
+) -> Decimal:
     if value is None:
         raise BankingError("missing_amount", "How much money should be used?")
     if isinstance(value, bool):
@@ -103,7 +108,10 @@ def parse_money(value: object, *, field: str = "amount", allow_zero: bool = Fals
         try:
             amount = Decimal(cleaned)
         except InvalidOperation as exc:
-            raise BankingError("invalid_amount", "Please enter a valid dollar amount.") from exc
+            raise BankingError(
+                "invalid_amount",
+                "Please enter a valid dollar amount.",
+            ) from exc
     else:
         raise BankingError("invalid_amount", "Please enter a valid dollar amount.")
 
@@ -129,7 +137,10 @@ def parse_iso_date(value: date | str | None, *, field: str) -> date | None:
         raise BankingError("invalid_date", f"Use YYYY-MM-DD for the {field}.") from exc
 
 
-def resolve_date_range(expression: str | None, today: date) -> tuple[date | None, date | None]:
+def resolve_date_range(
+    expression: str | None,
+    today: date,
+) -> tuple[date | None, date | None]:
     if not expression:
         return None, None
     text = re.sub(r"\s+", " ", expression.strip().lower().rstrip("?."))
@@ -191,11 +202,19 @@ class Bank:
             reverse=True,
         )
 
-    def recent_transactions(self, limit: int = 8, account_id: str | None = None) -> list[Transaction]:
+    def recent_transactions(
+        self,
+        limit: int = 8,
+        account_id: str | None = None,
+    ) -> list[Transaction]:
         if limit <= 0:
             return []
         account = self._resolve_optional_account(account_id)
-        rows = [item for item in self.transactions() if account is None or item.account_id == account.id]
+        rows = [
+            item
+            for item in self.transactions()
+            if account is None or item.account_id == account.id
+        ]
         return rows[:limit]
 
     def search_transactions(
@@ -221,27 +240,51 @@ class Bank:
             else None
         )
         if minimum is not None and maximum is not None and minimum > maximum:
-            raise BankingError("invalid_amount_range", "The minimum amount cannot exceed the maximum.")
+            raise BankingError(
+                "invalid_amount_range",
+                "The minimum amount cannot exceed the maximum.",
+            )
 
         start = parse_iso_date(start_date, field="start date")
         end = parse_iso_date(end_date, field="end date")
+        if date_range is not None and not isinstance(date_range, str):
+            raise BankingError("invalid_date", "Use a supported date range phrase.")
         range_start, range_end = resolve_date_range(date_range, self.today)
         start = start or range_start
         end = end or range_end
         if start is not None and end is not None and start > end:
-            raise BankingError("invalid_date_range", "The start date cannot be after the end date.")
+            raise BankingError(
+                "invalid_date_range",
+                "The start date cannot be after the end date.",
+            )
 
+        if direction is not None and not isinstance(direction, str):
+            raise BankingError(
+                "invalid_direction",
+                "Direction must be debit or credit.",
+            )
         normalized_direction = direction.strip().lower() if direction else None
         if normalized_direction not in {None, "debit", "credit"}:
-            raise BankingError("invalid_direction", "Direction must be debit or credit.")
+            raise BankingError(
+                "invalid_direction",
+                "Direction must be debit or credit.",
+            )
 
         account = self._resolve_optional_account(account_id)
+        if keyword is not None and not isinstance(keyword, str):
+            raise BankingError(
+                "invalid_keyword",
+                "Use text for the transaction keyword.",
+            )
         needle = keyword.strip().lower() if keyword else None
         results = []
         for transaction in self.transactions():
             if account is not None and transaction.account_id != account.id:
                 continue
-            if normalized_direction is not None and transaction.direction != normalized_direction:
+            if (
+                normalized_direction is not None
+                and transaction.direction != normalized_direction
+            ):
                 continue
             if minimum is not None and transaction.amount < minimum:
                 continue
@@ -269,13 +312,21 @@ class Bank:
         destination: str | None,
         amount: object,
     ) -> TransferQuote:
-        if not source or not source.strip():
-            raise BankingError("missing_source", "Which account should the money come from?")
-        if not destination or not destination.strip():
-            raise BankingError("missing_destination", "Where should the money go?")
+        if not isinstance(source, str) or not source.strip():
+            raise BankingError(
+                "missing_source",
+                "Which account should the money come from?",
+            )
+        if not isinstance(destination, str) or not destination.strip():
+            raise BankingError(
+                "missing_destination",
+                "Where should the money go?",
+            )
 
         source_account = self._resolve_account(source)
-        destination_id, destination_name, destination_type = self._resolve_destination(destination)
+        destination_id, destination_name, destination_type = self._resolve_destination(
+            destination
+        )
         transfer_amount = parse_money(amount)
         if transfer_amount > MAX_TRANSFER_AMOUNT:
             raise BankingError(
@@ -283,7 +334,10 @@ class Bank:
                 f"Transfers are limited to {format_money(MAX_TRANSFER_AMOUNT)} each.",
             )
         if destination_type == "account" and destination_id == source_account.id:
-            raise BankingError("same_account", "Choose a different destination account.")
+            raise BankingError(
+                "same_account",
+                "Choose a different destination account.",
+            )
         if self.balances()[source_account.id] < transfer_amount:
             raise BankingError(
                 "insufficient_funds",
@@ -299,8 +353,15 @@ class Bank:
         )
 
     def execute_transfer(self, quote: TransferQuote) -> list[Transaction]:
-        fresh_quote = self.prepare_transfer(quote.source_id, quote.destination_id, quote.amount)
-        next_index = max((item.sort_index for item in self._transactions), default=0) + 1
+        fresh_quote = self.prepare_transfer(
+            quote.source_id,
+            quote.destination_id,
+            quote.amount,
+        )
+        next_index = max(
+            (item.sort_index for item in self._transactions),
+            default=0,
+        ) + 1
         created = [
             Transaction(
                 id=f"txn-{next_index:03d}",
@@ -331,7 +392,9 @@ class Bank:
         return self.accounts[account_id].name
 
     def _resolve_optional_account(self, value: str | None) -> Account | None:
-        if value is None or not value.strip():
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value.strip():
             return None
         return self._resolve_account(value)
 

@@ -70,7 +70,9 @@ def build_agent_graph(model: BaseChatModel, bank: Bank):
         quote_data = state.get("pending_transfer")
         if quote_data is None:
             return {
-                "messages": [AIMessage(content="There is no transfer waiting for confirmation.")],
+                "messages": [
+                    AIMessage(content="There is no transfer waiting for confirmation.")
+                ],
                 "pending_transfer": None,
             }
 
@@ -80,7 +82,11 @@ def build_agent_graph(model: BaseChatModel, bank: Bank):
                 "transfer": quote_data,
             }
         )
-        approved = bool(decision.get("approved")) if isinstance(decision, dict) else bool(decision)
+        approved = (
+            bool(decision.get("approved"))
+            if isinstance(decision, dict)
+            else bool(decision)
+        )
         quote = TransferQuote.from_dict(quote_data)
         if not approved:
             return {
@@ -164,7 +170,12 @@ def last_ai_text(output: dict[str, Any]) -> str:
 class BankingAgentSession:
     """Per-visitor graph session backed by an in-memory checkpointer."""
 
-    def __init__(self, model: BaseChatModel, bank: Bank, thread_id: str | None = None) -> None:
+    def __init__(
+        self,
+        model: BaseChatModel,
+        bank: Bank,
+        thread_id: str | None = None,
+    ) -> None:
         self.bank = bank
         self.graph = build_agent_graph(model, bank)
         self.config = {

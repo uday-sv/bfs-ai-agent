@@ -17,7 +17,10 @@ def create_banking_tools(bank: Bank) -> list:
     def get_account_balances() -> str:
         """Get the current mock balances for checking and savings."""
         rows = [
-            {"account": account.name, "balance": format_money(bank.balances()[account.id])}
+            {
+                "account": account.name,
+                "balance": format_money(bank.balances()[account.id]),
+            }
             for account in bank.accounts.values()
         ]
         return json.dumps(rows)
@@ -78,7 +81,12 @@ def create_banking_tools(bank: Bank) -> list:
             for account in bank.accounts.values()
         ]
         destinations.extend(
-            {"id": payee.id, "name": payee.name, "type": "payee", "category": payee.category}
+            {
+                "id": payee.id,
+                "name": payee.name,
+                "type": "payee",
+                "category": payee.category,
+            }
             for payee in bank.payees.values()
         )
         return json.dumps(destinations)

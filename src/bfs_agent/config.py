@@ -43,7 +43,10 @@ def load_settings(secrets: dict[str, str] | None = None) -> Settings:
         max_messages = 20
     return Settings(
         google_api_key=get("GOOGLE_API_KEY"),
-        gemini_model=get("GEMINI_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite",
+        gemini_model=(
+            get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+            or "gemini-3.5-flash-lite"
+        ),
         langsmith_tracing=tracing,
         langsmith_api_key=get("LANGSMITH_API_KEY"),
         langsmith_project=get("LANGSMITH_PROJECT", "bfs-agent") or "bfs-agent",
