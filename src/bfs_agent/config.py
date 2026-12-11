@@ -52,9 +52,10 @@ def load_settings(secrets: dict[str, str] | None = None) -> Settings:
 
 
 def configure_langsmith(settings: Settings) -> bool:
-    if not settings.langsmith_tracing or not settings.langsmith_api_key:
+    enabled = settings.langsmith_tracing and bool(settings.langsmith_api_key)
+    os.environ["LANGSMITH_TRACING"] = "true" if enabled else "false"
+    if not enabled:
         return False
-    os.environ["LANGSMITH_TRACING"] = "true"
-    os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key
+    os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key or ""
     os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project
     return True
